@@ -2,7 +2,7 @@ import { getEntry } from 'astro:content';
 import type { Language } from '../i18n/types';
 import type { PortfolioContent } from './schema';
 
-const getPortfolioEntry = async (language: Language) => {
+export const getPortfolioEntry = async (language: Language) => {
   const entry = await getEntry('portfolio', language);
   if (!entry) throw new Error(`Missing portfolio content: src/content/portfolio/${language}.json`);
   return entry.data;

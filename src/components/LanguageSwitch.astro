@@ -1,0 +1,127 @@
+---
+import { supportedLanguages } from '../lib/i18n/constants';
+import { interfaceText, languageNames } from '../lib/i18n/interface-text';
+import type { Language } from '../lib/i18n/types';
+
+interface Props {
+  language: Language;
+  path?: string;
+}
+
+const { language, path = '' } = Astro.props;
+const text = interfaceText[language];
+---
+  <header class="masthead">
+    <nav aria-label={text.languageSwitchLabel} class="language-switch">
+      {supportedLanguages.map((destination) => (
+        <a href={`/${destination}/${path}`} lang={destination} hreflang={destination}
+          aria-current={language === destination ? 'page' : undefined}>
+          {languageNames[destination]}{language === destination && <span class="current-language-underline" />}
+        </a>
+      ))}
+    </nav>
+  </header>
+
+<style>
+  @view-transition {
+    navigation: auto;
+  }
+
+  .masthead {
+    position: absolute;
+    inset-block-start: 1.25rem;
+    inset-inline-end: var(--gutter);
+    z-index: 1;
+  }
+
+  .language-switch {
+    display: flex;
+    gap: 1.75rem;
+    margin: 0;
+  }
+
+  .language-switch a {
+    position: relative;
+    display: block;
+    padding-block: 0.5rem 0.375rem;
+    color: var(--type);
+    font-family: var(--latin);
+    font-size: 0.9375rem;
+    font-weight: 400;
+    letter-spacing: 0.16em;
+    padding-inline-start: 0.16em;
+    text-transform: uppercase;
+    text-decoration: none;
+    border-block-end: 3px solid transparent;
+    transition: border-color 200ms var(--ease-out);
+  }
+
+  .language-switch a:lang(ja) {
+    font-family: var(--japanese);
+    letter-spacing: 0.08em;
+    padding-inline-start: 0.08em;
+  }
+
+  .language-switch a:hover {
+    border-block-end-color: var(--secondary);
+  }
+
+  .current-language-underline {
+    position: absolute;
+    inset-inline: 0;
+    inset-block-end: -3px;
+    block-size: 3px;
+    background: var(--type);
+    view-transition-name: current-language;
+  }
+
+  :global(::view-transition-group(current-language)) {
+    animation-duration: 300ms;
+    animation-timing-function: var(--ease-out);
+  }
+
+  .language-switch a:focus-visible {
+    outline: 3px solid var(--press);
+    outline-offset: 6px;
+  }
+
+  @media (width < 80rem) and (height <= 36rem) {
+    .masthead {
+      position: static;
+      display: flex;
+      justify-content: flex-end;
+      padding: 1rem var(--gutter) 0;
+    }
+  }
+
+  @media screen and (min-width: 80rem) {
+    .masthead {
+      inset-block-start: 2.25rem;
+    }
+  }
+
+  @media print {
+    .masthead { display: none; }
+  }
+
+  @media (forced-colors: active) {
+    .language-switch a {
+      border-block-end: 0;
+      padding-block-end: calc(0.375rem + 3px);
+    }
+
+    .current-language-underline {
+      inset-block-end: 0;
+      forced-color-adjust: none;
+      background: LinkText;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    @view-transition {
+      navigation: none;
+    }
+
+    .language-switch a { transition: none; }
+  }
+</style>

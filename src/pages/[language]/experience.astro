@@ -1,0 +1,256 @@
+---
+import LanguageSwitch from '../../components/LanguageSwitch.astro';
+import ProfileLinks from '../../components/ProfileLinks.astro';
+import Page from '../../layouts/Page.astro';
+import { createProfileLinks } from '../../lib/portfolio-content/profile-links';
+import { supportedLanguages } from '../../lib/i18n/constants';
+import { interfaceText } from '../../lib/i18n/interface-text';
+import type { Language } from '../../lib/i18n/types';
+import { createPageMetadata } from '../../lib/page-metadata';
+import { getPortfolioContent, getPortfolioEntry } from '../../lib/portfolio-content/entries';
+import { createExperience, experience } from '../../lib/portfolio-content/experience';
+
+export const getStaticPaths = () => experience.length
+  ? supportedLanguages.map((language) => ({ params: { language } }))
+  : [];
+
+const language = Astro.params.language as Language;
+const content = await getPortfolioContent(language);
+const employers = createExperience(experience, (await getPortfolioEntry(language)).experience);
+const technologies = [...new Set(employers.flatMap(({ roles }) =>
+  roles.flatMap(({ contributions }) => contributions.flatMap(({ technologies }) => technologies))
+))].sort((a, b) => a.localeCompare(b, language));
+const text = interfaceText[language];
+const paths = { en: '/en/experience/', ja: '/ja/experience/' };
+const metadata = {
+  ...createPageMetadata(text.pageNames.experience, content.latinScriptName),
+  description: text.experienceDescription,
+  canonicalPath: paths[language],
+  languageLinkPaths: { ...paths, 'x-default': paths.en },
+};
+const formatter = new Intl.DateTimeFormat(language, { year: 'numeric', month: 'short', timeZone: 'UTC' });
+const toDateRange = ({ start, end }: { start: string; end: string | null }) =>
+  `${formatter.format(new Date(start))} – ${end ? formatter.format(new Date(end)) : text.present}`;
+---
+<Page language={language} metadata={metadata} class="experience">
+  <LanguageSwitch slot="header" language={language} path="experience/" />
+  <div class="columns opening">
+    <h1>{text.pageNames.experience}</h1>
+    {technologies.length > 0 && (
+      <div id="filters" hidden>
+        <details>
+          <summary>{text.technologies}</summary>
+          <input type="search" aria-label={text.search} placeholder={text.search} />
+          <div class="options">
+            {technologies.map((tech) => <label><input type="checkbox" value={tech} />{tech}</label>)}
+            <span hidden role="status">{text.noOptions}</span>
+          </div>
+        </details>
+        <div class="tags">
+          {technologies.map((tech) => <button value={tech} aria-label={text.remove(tech)} hidden>{tech}</button>)}
+          <button id="clear" hidden>{text.clear}</button>
+        </div>
+        <p role="status" id="results"></p>
+        <p hidden id="empty">{text.noMatches}</p>
+      </div>
+    )}
+  </div>
+  {employers.map((employer) => (
+    <section class="employer">
+      <header>
+        <h2>{employer.website ? <a href={employer.website}>{employer.name}</a> : employer.name}</h2>
+        {employer.roles.length > 1 && <span>{toDateRange(employer)}</span>}
+      </header>
+      {employer.roles.map((role) => (
+        <section class="columns position">
+          <div>
+            <h3>{role.title}</h3>
+            <span>{toDateRange(role)}</span>
+          </div>
+          <div class="work">
+            {role.contributions.map(({ heading, description, product, technologies }) => (
+              <article>
+                {heading && <h4>{heading}</h4>}
+                <p>{description}</p>
+                {product && <a href={product}>{text.product}</a>}
+                {technologies.length > 0 && (
+                  <div class="tags">
+                    {technologies.map((tech) => <span>{tech}</span>)}
+                  </div>
+                )}
+              </article>
+            ))}
+          </div>
+        </section>
+      ))}
+    </section>
+  ))}
+  <ProfileLinks profileLinks={createProfileLinks(language, content.profileLinks)} />
+</Page>
+
+<script>
+  import { interfaceText } from '../../lib/i18n/interface-text';
+  import type { Language } from '../../lib/i18n/types';
+
+  const filters = document.querySelector<HTMLElement>('#filters');
+  if (filters) {
+    const text = interfaceText[document.documentElement.lang as Language];
+    const search = filters.querySelector('input')!;
+    const options = [...filters.querySelectorAll<HTMLInputElement>('[type=checkbox]')];
+    const clear = filters.querySelector<HTMLButtonElement>('#clear')!;
+    const articles = [...document.querySelectorAll('article')].map((article) => {
+      const buttons = [...article.querySelectorAll('.tags span')].map((tag) => {
+        const button = document.createElement('button');
+        button.textContent = button.value = tag.textContent;
+        tag.replaceWith(button);
+        return button;
+      });
+      return { article, buttons };
+    });
+    const params = new URLSearchParams(location.search).getAll('tech');
+    const selected = new Set(options.map(({ value }) => value).filter((value) => params.includes(value)));
+
+    const updateResults = () => {
+      let count = 0;
+      for (const { article, buttons } of articles) {
+        article.hidden = ![...selected].every((tech) => buttons.some(({ value }) => value === tech));
+        if (!article.hidden) count++;
+        for (const button of buttons) button.ariaPressed = String(selected.has(button.value));
+      }
+      for (const section of document.querySelectorAll('section')) {
+        section.hidden = !section.querySelector('article:not([hidden])');
+      }
+      for (const option of options) option.checked = selected.has(option.value);
+      for (const button of filters.querySelectorAll<HTMLButtonElement>('button[value]')) {
+        button.hidden = !selected.has(button.value);
+      }
+      clear.hidden = !selected.size;
+      document.getElementById('empty')!.hidden = count > 0;
+      document.getElementById('results')!.textContent = count ? text.results(count) : text.noMatches;
+      const url = new URL(location.href);
+      url.searchParams.delete('tech');
+      for (const tech of selected) url.searchParams.append('tech', tech);
+      history.replaceState(null, '', url);
+      for (const link of document.querySelectorAll<HTMLAnchorElement>('.language-switch a')) {
+        link.search = url.search;
+      }
+    };
+
+    const updateSelection = (tech: string) => {
+      if (!selected.delete(tech)) selected.add(tech);
+      updateResults();
+    };
+
+    const updateOptions = () => {
+      const query = search.value.trim().toLowerCase();
+      for (const option of options) option.parentElement!.hidden = !option.value.toLowerCase().includes(query);
+      filters.querySelector<HTMLElement>('.options span')!.hidden = options.some((option) => !option.parentElement!.hidden);
+    };
+    search.oninput = updateOptions;
+    for (const option of options) option.onchange = () => updateSelection(option.value);
+    for (const button of document.querySelectorAll<HTMLButtonElement>('.tags button')) {
+      button.onclick = () => {
+        if (button === clear) {
+          selected.clear();
+          search.value = '';
+          updateOptions();
+          updateResults();
+        } else {
+          updateSelection(button.value);
+        }
+        if (button.hidden) filters.querySelector('summary')!.focus();
+      };
+    }
+    filters.hidden = false;
+    updateResults();
+  }
+</script>
+
+<style>
+  :global(main.experience) {
+    max-width: 69rem;
+    padding: 6rem var(--gutter) 3rem;
+    margin: 0;
+  }
+
+  h1, h2, h3, h4, p { margin: 0; }
+  h1, h2, h3, h4 { line-height: 1.35; text-wrap: balance; }
+  h1 {
+    font-size: clamp(1.75rem, 1.25rem + 2.2vw, 2.75rem);
+    text-transform: uppercase;
+    letter-spacing: 0.02em;
+    line-height: 1.15;
+  }
+  h1:lang(ja) {
+    font: 700 clamp(1.625rem, 1.2rem + 1.9vw, 2.5rem)/1.3 var(--japanese);
+    letter-spacing: 0.04em;
+  }
+  h1::before {
+    content: "";
+    display: block;
+    margin: 0 0 1.25rem calc(-1 * var(--gutter));
+    width: min(70vw, 100% + var(--gutter));
+    border-top: 0.875rem solid;
+  }
+  .columns { display: grid; gap: 1.25rem; }
+  .opening { align-items: start; margin-bottom: 2rem; }
+  .employer { border-top: 1px solid var(--hairline); padding-block: 1.5rem; }
+  header { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 1.25rem; }
+  h2 { font-size: 1.75rem; }
+  h3 { font-size: 1.0625rem; }
+  h4 { font-size: 1.5rem; font-weight: 600; margin-bottom: 0.5rem; }
+  h4:lang(ja) { font-size: 1.375rem; font-weight: 700; }
+  span { color: var(--secondary); }
+  .position { padding-block: 1.5rem; }
+  .position + .position { border-top: 1px solid var(--hairline); }
+  .work { display: grid; gap: 2rem; }
+  p { font-size: 1.0625rem; color: var(--body); max-width: 34em; text-wrap: pretty; }
+  p:lang(ja) { font-size: 1rem; line-height: 1.95; word-break: auto-phrase; }
+  article a { display: inline-block; margin-top: 0.5rem; }
+  .options { max-height: 40svh; overflow-y: auto; padding: 0.5rem; }
+  .tags, .options { display: flex; flex-wrap: wrap; gap: 0.75rem; }
+  .tags:has(> :not([hidden])), .options, #empty { margin-top: 1rem; }
+  .tags > :global(*), summary, input[type=search] {
+    border: 1px solid var(--secondary);
+    padding: 0.375rem 0.75rem;
+    background: transparent;
+    color: var(--type);
+    font: inherit;
+    border-radius: 0;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+  }
+  summary, label, input, .tags :global(button) { cursor: pointer; }
+  summary { padding: 0.625rem 1rem; }
+  label { padding-block: 0.375rem; }
+  input[type=checkbox] { margin: 0 0.5rem 0 0; }
+  input[type=search] { width: 100%; margin-top: 1rem; cursor: text; }
+  input::placeholder { color: var(--secondary); }
+  .tags :global(button:hover), summary:hover, .tags :global([aria-pressed=true]) {
+    border-color: var(--press);
+    color: var(--press);
+  }
+  .tags :global([aria-pressed=true]) { text-decoration: underline; text-underline-offset: 0.2em; }
+  #filters button[value] { color: var(--press); border-color: currentColor; }
+  #clear { border: none; color: var(--press); text-decoration: underline; }
+  :global(.experience :is(button, input, summary):focus-visible) { outline: 3px solid var(--press); outline-offset: 5px; }
+  #results { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; }
+  @media (min-width: 56rem) {
+    .columns { grid-template-columns: 34% minmax(0, 1fr); column-gap: 4%; }
+    #filters { margin-top: 2.625rem; }
+    .position { padding-block: 2rem; }
+    h1::before { border-width: 1.375rem; }
+  }
+  @media screen {
+    [hidden] { display: none; }
+  }
+  @media print {
+    :global(main.experience) { padding: 0; }
+    #filters { display: none; }
+    .employer[hidden], article[hidden] { display: block; }
+    .position[hidden] { display: grid; }
+    article { break-inside: avoid; }
+    header, h3, .position > div:first-child { break-after: avoid; }
+    .tags :global(button[aria-pressed]) { text-decoration: none; border-color: var(--secondary); }
+  }
+</style>
