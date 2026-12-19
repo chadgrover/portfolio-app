@@ -14,7 +14,8 @@
     "test": "vitest run --project unit",
     "test:build-output": "vitest run --project build-output",
     "build": "astro build",
-    "preview": "astro preview"
+    "preview": "astro preview",
+    "test:browser": "node tests/build-experience.mjs && playwright test tests/experience.spec.ts --output=.temp/results"
   },
   "dependencies": {
     "astro": "7.4.13",
@@ -22,8 +23,10 @@
   },
   "devDependencies": {
     "@astrojs/check": "0.9.12",
+    "@axe-core/playwright": "4.14.1",
     "@fontsource-variable/jost": "5.3.0",
     "@fontsource/noto-sans-jp": "5.3.1",
+    "@playwright/test": "1.66.1",
     "@types/node": "26.6.6",
     "@types/subset-font": "2.3.0",
     "jsonc-parser": "3.3.1",

@@ -1,6 +1,5 @@
-import { interfaceText } from './i18n/interface-text';
+import { createProfileLinks } from './portfolio-content/profile-links';
 import type { Language } from './i18n/types';
-import { toProfileLinkAddress } from './portfolio-content/profile-links';
 import type { PortfolioContent } from './portfolio-content/schema';
 
 export const createHomePage = (language: Language, { homePage, latinScriptName, profileLinks }: PortfolioContent, englishRole: string) => {
@@ -13,11 +12,6 @@ export const createHomePage = (language: Language, { homePage, latinScriptName, 
     englishRole: isEnglish ? undefined : englishRole,
     latinScriptName: isEnglish ? undefined : latinScriptName,
     introduction: homePage.introduction,
-    profileLinks: profileLinks.map(({ id, name, url }) => ({
-      id,
-      url,
-      accessibleName: interfaceText[language].profileLinkLabel({ profileLink: name }),
-      printedAddress: toProfileLinkAddress(url),
-    })),
+    profileLinks: createProfileLinks(language, profileLinks),
   };
 };

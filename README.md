@@ -20,11 +20,14 @@ npm run dev
 | `npm test` | Run unit tests |
 | `npm run build` | Build the static site to `dist/` |
 | `npm run test:build-output` | Test the build output in `dist/` |
+| `npm run test:browser` | Run isolated Experience tests after `npx playwright install --only-shell chromium` |
 | `npm run preview` | Preview the build locally |
 
 ## Content
 
 English and Japanese portfolio content lives in `src/content/portfolio/en.json` and `ja.json`. Both files are required and are validated against the collection schema during `check` and `build`.
+
+Add employers to `src/content/portfolio/experience.json` using [the experience schema](src/lib/portfolio-content/schema.ts). Nest roles under employers and contributions under roles. Use `YYYY-MM` for dates and `null` for an ongoing role’s end. The employer name, role title, contribution heading and description refer to keys in each language file’s `experience` object. Keep dates, technologies and URLs in the shared array. An empty array omits both Experience pages and their home page links.
 
 ## Deployment
 

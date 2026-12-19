@@ -290,3 +290,25 @@ describe('direction contracts', () => {
     expect(contractPhrases.filter((phrase) => content.includes(phrase))).toEqual([]);
   });
 });
+
+describe.each(supportedLanguages)('%s Experience publication', (language) => {
+  const path = `${language}/experience/index.html`;
+  const employers = portfolioContentOf('experience');
+  const home = readBuildOutput(`${language}/index.html`);
+
+  test('publishes a linked page only with portfolio content', () => {
+    expect(buildOutputFiles.includes(path)).toBe(employers.length > 0);
+    expect(anchors(home).some(({ attributes }) => attributes.href === `/${language}/experience/`)).toBe(employers.length > 0);
+    if (!employers.length) return;
+    const html = readBuildOutput(path);
+    const translations = portfolioContentOf(language).experience;
+    for (const employer of employers) {
+      expect(textOf(html, 'h2')).toContain(translations[employer.name]);
+      for (const role of employer.roles) {
+        for (const contribution of role.contributions) {
+          expect(textOf(html, 'article p')).toContain(translations[contribution.description]);
+        }
+      }
+    }
+  });
+});
